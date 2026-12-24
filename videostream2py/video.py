@@ -3,10 +3,13 @@
 :class:`VideoCapture` wraps OpenCV's ``cv2.VideoCapture`` in the ``stream2py``
 :class:`~stream2py.SourceReader` protocol, so a video file or a camera device
 can be consumed like any other ``stream2py`` source. Each read yields a
-``(timestamp, ret, frame)`` triple, keyed on the timestamp.
+``(timestamp, ret, frame)`` triple, keyed on the timestamp, or ``None`` when OpenCV has
+no frame to give. Iterating over a file ends with the file; a ``StreamBuffer`` over it
+gives the frames, and then waits for more until it is stopped.
 """
 
-from typing import Any, Optional, Union
+import time
+from typing import Any
 
 import cv2
 import operator
@@ -15,6 +18,9 @@ from stream2py import SourceReader
 from stream2py.utility.typing_hints import ComparableType
 
 _ITEMGETTER_0 = operator.itemgetter(0)
+
+# A camera that misses a frame has another one soon.
+_SLEEP_TIME_ON_READ_NONE_S = 0.01
 
 
 class VideoCapture(SourceReader):
@@ -37,6 +43,7 @@ class VideoCapture(SourceReader):
             )
         self.video_capture = None
         self._bt = -1
+        self._last_timestamp = -1
         self.video_input = video_input
 
     @classmethod
@@ -50,12 +57,14 @@ class VideoCapture(SourceReader):
         .. todo:: filter for useful info
         """
         vid_cap = cv2.VideoCapture(video_input)
-        _info = {
-            cap_prop: vid_cap.get(getattr(cv2, cap_prop))
-            for cap_prop in dir(cv2)
-            if cap_prop.startswith("CAP_PROP_")
-        }
-        return _info
+        try:
+            return {
+                cap_prop: vid_cap.get(getattr(cv2, cap_prop))
+                for cap_prop in dir(cv2)
+                if cap_prop.startswith("CAP_PROP_")
+            }
+        finally:
+            vid_cap.release()  # or the device stays taken
 
     def open(self) -> None:
         self._bt = self.get_timestamp()
@@ -66,8 +75,38 @@ class VideoCapture(SourceReader):
             )
 
     def read(self) -> Any | None:
+        """The next frame.
+
+        :return: (timestamp, ret, frame), or None when there is no frame: a file has
+            ended, or a camera has none at the moment
+        """
         ret, frame = self.video_capture.read()
-        return self.get_timestamp(), ret, frame
+        if not ret:
+            return None
+        # The timestamp is the key, so no two frames may have the same: a file can be read
+        # faster than the clock ticks (on Windows above all), and a clock can be set back
+        self._last_timestamp = max(self.get_timestamp(), self._last_timestamp + 1)
+        return self._last_timestamp, ret, frame
+
+    def __iter__(self):
+        """Iterate over the frames: of a file, to its end; of a camera, until it is closed.
+
+        OpenCV does not say why it has no frame. So any ``str`` input (a file, but also a
+        URL or a device path) ends at the first frame that is missing or damaged. Call
+        ``read`` to go on past one.
+        """
+        while True:
+            data = self.read()
+            if data is not None:
+                yield data
+            elif self.is_file or not self.is_opened():
+                return
+            else:
+                time.sleep(self._sleep_time_on_iter_none_s)
+
+    @property
+    def sleep_time_on_read_none_s(self) -> float:
+        return _SLEEP_TIME_ON_READ_NONE_S
 
     def close(self) -> None:
         self.video_capture.release()
@@ -105,7 +144,9 @@ if __name__ == "__main__":
         print(cap.info)
         print("Press 'q' to quit")
         while cap.is_opened():
-            ts, ret, frame = cap.read()
-            cv2.imshow("frame", frame)
+            data = cap.read()
+            if data is not None:
+                ts, ret, frame = data
+                cv2.imshow("frame", frame)
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break

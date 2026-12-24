@@ -8,8 +8,9 @@ The package's entry point is :class:`~videostream2py.video.VideoCapture`, a
 >>> from videostream2py import VideoCapture
 >>> VideoCapture.__name__
 'VideoCapture'
->>> with VideoCapture(video_input=0) as cap:  # doctest: +SKIP
-...     timestamp, ret, frame = cap.read()
+>>> with VideoCapture(video_input="video.mp4") as cap:  # doctest: +SKIP
+...     for timestamp, ret, frame in cap:
+...         ...
 
 The re-export is lazy (PEP 562): a plain ``import videostream2py`` never imports
 OpenCV. Anything that actually materialises an exported name does -- not only
