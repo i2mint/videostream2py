@@ -5,7 +5,7 @@
 can be consumed like any other ``stream2py`` source. Each read yields a
 ``(timestamp, ret, frame)`` triple, keyed on the timestamp, or ``None`` when OpenCV has
 no frame to give. Iterating over a file ends with the file; a ``StreamBuffer`` over it
-gives all its frames, and then waits for more until it is stopped.
+gives the frames, and then waits for more until it is stopped.
 """
 
 import time
