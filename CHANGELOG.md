@@ -6,4 +6,5 @@
 - Iterating over a `VideoCapture` of a file ends with the file. So does iterating over any other `str` input (a URL, a device path) at the first frame that is missing or damaged; call `read()` to go on past one.
 - A `StreamBuffer` over a file gives each frame once, and then waits for more until it is stopped. Before, it filled up with `(timestamp, False, None)` items, so a loop over it that stopped at the first of those must now stop in another way.
 - A `StreamBuffer` tries again 0.01 s after a missing frame.
+- Every frame has a later timestamp than the one before. Two frames of a file could have the same, which ended a `StreamBuffer` over it with an error.
 - `VideoCapture.video_input_info` lets go of the camera or file when it is done.

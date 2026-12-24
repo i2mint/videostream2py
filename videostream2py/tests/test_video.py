@@ -108,3 +108,10 @@ def test_a_buffer_gives_every_frame_of_a_file_once(video_file):
         time.sleep(0.1)  # time enough for the items without a frame that used to follow
         items = buffer.mk_reader().range(0, float("inf"))
     assert [ret for _, ret, _ in items] == [True] * N_FRAMES
+
+
+def test_no_two_frames_have_the_same_timestamp(video_file, monkeypatch):
+    clock = iter([1000, 1001, 1001, 1001, 900, 2000])  # open, then one for each frame
+    monkeypatch.setattr(VideoCapture, "get_timestamp", lambda *_: next(clock))
+    with VideoCapture(video_file) as source:
+        assert [timestamp for timestamp, _, _ in source] == [1001, 1002, 1003, 1004, 2000]

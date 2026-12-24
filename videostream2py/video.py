@@ -43,6 +43,7 @@ class VideoCapture(SourceReader):
             )
         self.video_capture = None
         self._bt = -1
+        self._last_timestamp = -1
         self.video_input = video_input
 
     @classmethod
@@ -82,7 +83,10 @@ class VideoCapture(SourceReader):
         ret, frame = self.video_capture.read()
         if not ret:
             return None
-        return self.get_timestamp(), ret, frame
+        # The timestamp is the key, so no two frames may have the same: a file can be read
+        # faster than the clock ticks (on Windows above all), and a clock can be set back
+        self._last_timestamp = max(self.get_timestamp(), self._last_timestamp + 1)
+        return self._last_timestamp, ret, frame
 
     def __iter__(self):
         """Iterate over the frames: of a file, to its end; of a camera, until it is closed.
