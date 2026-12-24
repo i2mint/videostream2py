@@ -1,6 +1,7 @@
 """Tests for :class:`~videostream2py.video.VideoCapture`: a tiny file, and a pretended camera."""
 
 import itertools
+import time
 
 import numpy as np
 import pytest
@@ -9,6 +10,14 @@ from videostream2py import video
 from videostream2py.video import VideoCapture
 
 N_FRAMES = 5
+PATIENCE_S = 10  # for a loaded machine; nothing waits this long when all is well
+
+
+def wait_until(condition):
+    deadline = time.monotonic() + PATIENCE_S
+    while not condition():
+        assert time.monotonic() < deadline, "waited too long"
+        time.sleep(0.005)
 
 
 @pytest.fixture
@@ -24,16 +33,21 @@ def video_file(tmp_path):
 
 
 class PretendedCamera:
-    """Gives a frame, then none, then a frame, then none for ever."""
+    """Gives a frame, then none, then a frame, then none; and none once released."""
 
     instances = []
 
     def __init__(self, video_input):
         self.answers = iter([(True, "a"), (False, None), (True, "b")])
+        self.n_reads = 0
         self.is_released = False
         self.instances.append(self)
 
     def read(self):
+        self.n_reads += 1
+        assert self.n_reads < 100, "read again and again without end"
+        if self.is_released:
+            return False, None
         return next(self.answers, (False, None))
 
     def get(self, prop):
@@ -79,3 +93,18 @@ def test_video_input_info_releases_the_camera(camera):
     assert "CAP_PROP_FPS" in VideoCapture.video_input_info(0)
     (capture,) = camera.instances
     assert capture.is_released
+
+
+def test_iterating_over_a_camera_ends_when_it_is_closed(camera):
+    with VideoCapture(0) as source:
+        frames = iter(source)
+        assert next(frames)[2] == "a"
+    assert list(itertools.islice(frames, 5)) == []
+
+
+def test_a_buffer_gives_every_frame_of_a_file_once(video_file):
+    with VideoCapture(video_file).stream_buffer(maxlen=3 * N_FRAMES) as buffer:
+        wait_until(lambda: len(buffer.source_buffer) >= N_FRAMES)
+        time.sleep(0.1)  # time enough for the items without a frame that used to follow
+        items = buffer.mk_reader().range(0, float("inf"))
+    assert [ret for _, ret, _ in items] == [True] * N_FRAMES

@@ -14,3 +14,5 @@ with VideoCapture("video.mp4") as source:  # or the number of a camera, such as 
 ```
 
 `read()` gives one `(timestamp, ret, frame)` at a time, or `None` when there is no frame: the file has ended, or the camera has none at the moment.
+
+A `StreamBuffer` does not know that a file has ended: it gives all the frames and then waits for more, until you stop it. To read a file to its end, iterate over the source itself, as above.

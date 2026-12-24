@@ -4,7 +4,8 @@
 :class:`~stream2py.SourceReader` protocol, so a video file or a camera device
 can be consumed like any other ``stream2py`` source. Each read yields a
 ``(timestamp, ret, frame)`` triple, keyed on the timestamp, or ``None`` when OpenCV has
-no frame to give. Iterating over a file ends with the file.
+no frame to give. Iterating over a file ends with the file; a ``StreamBuffer`` over it
+gives all its frames, and then waits for more until it is stopped.
 """
 
 import time
@@ -17,6 +18,9 @@ from stream2py import SourceReader
 from stream2py.utility.typing_hints import ComparableType
 
 _ITEMGETTER_0 = operator.itemgetter(0)
+
+# A camera that misses a frame has another one soon.
+_SLEEP_TIME_ON_READ_NONE_S = 0.01
 
 
 class VideoCapture(SourceReader):
@@ -81,15 +85,24 @@ class VideoCapture(SourceReader):
         return self.get_timestamp(), ret, frame
 
     def __iter__(self):
-        """Iterate over the frames: to the end of a file, without end for a camera."""
+        """Iterate over the frames: of a file, to its end; of a camera, until it is closed.
+
+        OpenCV does not say why it has no frame. So any ``str`` input (a file, but also a
+        URL or a device path) ends at the first frame that is missing or damaged. Call
+        ``read`` to go on past one.
+        """
         while True:
             data = self.read()
             if data is not None:
                 yield data
-            elif self.is_file:
+            elif self.is_file or not self.is_opened():
                 return
             else:
                 time.sleep(self._sleep_time_on_iter_none_s)
+
+    @property
+    def sleep_time_on_read_none_s(self) -> float:
+        return _SLEEP_TIME_ON_READ_NONE_S
 
     def close(self) -> None:
         self.video_capture.release()
