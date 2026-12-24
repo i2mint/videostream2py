@@ -3,10 +3,12 @@
 :class:`VideoCapture` wraps OpenCV's ``cv2.VideoCapture`` in the ``stream2py``
 :class:`~stream2py.SourceReader` protocol, so a video file or a camera device
 can be consumed like any other ``stream2py`` source. Each read yields a
-``(timestamp, ret, frame)`` triple, keyed on the timestamp.
+``(timestamp, ret, frame)`` triple, keyed on the timestamp, or ``None`` when OpenCV has
+no frame to give. Iterating over a file ends with the file.
 """
 
-from typing import Any, Optional, Union
+import time
+from typing import Any
 
 import cv2
 import operator
@@ -50,12 +52,14 @@ class VideoCapture(SourceReader):
         .. todo:: filter for useful info
         """
         vid_cap = cv2.VideoCapture(video_input)
-        _info = {
-            cap_prop: vid_cap.get(getattr(cv2, cap_prop))
-            for cap_prop in dir(cv2)
-            if cap_prop.startswith("CAP_PROP_")
-        }
-        return _info
+        try:
+            return {
+                cap_prop: vid_cap.get(getattr(cv2, cap_prop))
+                for cap_prop in dir(cv2)
+                if cap_prop.startswith("CAP_PROP_")
+            }
+        finally:
+            vid_cap.release()  # or the device stays taken
 
     def open(self) -> None:
         self._bt = self.get_timestamp()
@@ -66,8 +70,26 @@ class VideoCapture(SourceReader):
             )
 
     def read(self) -> Any | None:
+        """The next frame.
+
+        :return: (timestamp, ret, frame), or None when there is no frame: a file has
+            ended, or a camera has none at the moment
+        """
         ret, frame = self.video_capture.read()
+        if not ret:
+            return None
         return self.get_timestamp(), ret, frame
+
+    def __iter__(self):
+        """Iterate over the frames: to the end of a file, without end for a camera."""
+        while True:
+            data = self.read()
+            if data is not None:
+                yield data
+            elif self.is_file:
+                return
+            else:
+                time.sleep(self._sleep_time_on_iter_none_s)
 
     def close(self) -> None:
         self.video_capture.release()
@@ -105,7 +127,9 @@ if __name__ == "__main__":
         print(cap.info)
         print("Press 'q' to quit")
         while cap.is_opened():
-            ts, ret, frame = cap.read()
-            cv2.imshow("frame", frame)
+            data = cap.read()
+            if data is not None:
+                ts, ret, frame = data
+                cv2.imshow("frame", frame)
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
