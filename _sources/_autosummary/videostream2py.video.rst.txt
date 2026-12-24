@@ -1,0 +1,12 @@
+videostream2py.video
+====================
+
+.. automodule:: videostream2py.video
+
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      VideoCapture
+   

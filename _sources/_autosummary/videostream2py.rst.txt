@@ -1,0 +1,19 @@
+﻿videostream2py
+==============
+
+.. automodule:: videostream2py
+
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      VideoCapture
+   
+.. rubric:: Modules
+
+.. autosummary::
+   :toctree:
+   :recursive:
+
+   video

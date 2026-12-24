@@ -1,0 +1,12 @@
+# videostream2py
+
+> stream2py interface to video
+
+## Pages in this subsection
+
+- [videostream2py](videostream2py.html.md): stream2py interface to video.
+- [videostream2py.video](videostream2py.video.html.md): Video capture as a stream2py source.
+
+## Optional
+
+- [Top-level llms.txt](../llms.txt): Complete documentation index.

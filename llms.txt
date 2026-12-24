@@ -1,0 +1,19 @@
+# videostream2py
+
+> stream2py interface to video
+
+## Pages
+
+- [videostream2py](index.html.md): stream2py interface to video
+- [API reference](api.html.md): | videostream2py | stream2py interface to video. |
+- [videostream2py](_autosummary/videostream2py.html.md): stream2py interface to video.
+- [videostream2py.video](_autosummary/videostream2py.video.html.md): Video capture as a stream2py source.
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 10:11 UTC from commit 93785f3 on branch master, for video...
+
+## Optional
+
+- [videostream2py.md](videostream2py.md): Complete documentation in a single file.
+
+## Build
+
+- [build_info.json](build_info.json): build provenance (commit, version, tool versions, whether the docs match the package)
